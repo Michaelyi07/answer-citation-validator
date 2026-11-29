@@ -1,0 +1,58 @@
+Solution — Answer Citation Validator (anti-fabrication + invalid references)
+
+Public repo (anonymously retrievable, contains every file named below):
+https://github.com/Michaelyi07/answer-citation-validator
+Commit: @HEAD7@ (pushed 2026-11-29; full SHA @HEAD@).
+
+## Deliverables (all in the public repo)
+
+- Validator: `src/validator.py` — `validate(points, evidence) -> ValidationReport`, four ordered checks (invalid_reference / not_visible / low_overlap / number_fabricated), per-point deletion reasons, all-deleted → refused, full report to Q&A log.
+- Helpers: `src/tokenize.py` (jieba keyword tokens + overlap = |point ∩ slice| / |point|), `src/numbers.py` (verbatim number/date/amount regex), `src/config.py` (env-only `KB_CITE_MIN_OVERLAP` default 0.2, `VALID_SLICE_STATUSES`).
+- Tests: `tests/fixtures.py`, `tests/test_validator.py`, `tests/test_numbers.py`, `pytest.ini`.
+- Docs: `README.md` (rules + thresholds table, overlap formula, integration points), `VERIFICATION.md` (real outputs).
+
+## Acceptance criteria — how each is met and verified
+
+AC1. 引用了不存在的 [n] 的要点被删除
+
+Check (1) reference range: a point citing `[7]` against 5 evidence slices is deleted with reason `invalid_reference`; a valid `[2]` twin passes on the same path. Test: `test_ac1_invalid_reference_deleted`.
+
+AC2. 含原文没有的数字的要点被删除
+
+Check (4) verbatim number/date/amount: `15 日` vs cited `10 日` deletes with `number_fabricated`; verbatim `2026-03-01` and `1,000,000 元` pass; a number present only in an UNCITED slice still deletes (per-cited-slice). Citation markers `[n]` are stripped before extraction so valid indexes are not mistaken for numbers. Tests: `test_ac2_fabricated_number_deleted`, `test_ac2_verbatim_numbers_pass[*]`, `test_ac2_number_only_in_uncited_slice_still_deleted`, `test_extract[*]`.
+
+AC3. 全部要点不合格时返回拒答
+
+`refused = (passed_count == 0)`: an all-invalid answer refuses; one surviving point → not refused — both ways proven. Test: `test_all_points_deleted_returns_refusal`.
+
+AC4. 校验报告字段完整写入问答日志
+
+`ValidationReport.to_log_row()` emits passed_count / deleted_count / refused / threshold / per-point (index, text, kept, reason, detail); `log_writer` stub captures one row per run and the test matches it field-by-field (no truncation). Test: `test_report_written_to_log_completely`.
+
+Additionally the brief's visibility and overlap checks have their own fixtures (`test_ac3_visibility_deleted` for hidden + archived slices, `test_ac3_low_overlap_deleted`) with threshold boundaries.
+
+## Verification record (real commands, raw outputs)
+
+Environment: Python 3.13.14, pytest 9.2.0, jieba 0.42.1 (isolated delivery virtualenv, path omitted). No database/service required.
+
+```
+$ python -m pytest -q
+...............                                                          [100%]
+15 passed in 1.44s
+```
+
+```
+$ python -m pytest -v  (AC-mapped, excerpt)
+tests/test_validator.py::test_ac1_invalid_reference_deleted PASSED        [ 40%]
+tests/test_validator.py::test_ac2_fabricated_number_deleted PASSED        [ 46%]
+tests/test_validator.py::test_ac3_visibility_deleted PASSED               [ 73%]
+tests/test_validator.py::test_all_points_deleted_returns_refusal PASSED   [ 93%]
+tests/test_validator.py::test_report_written_to_log_completely PASSED     [100%]
+============================= 15 passed in 1.20s ==============================
+```
+
+Full per-case output and bug-fix history are in `VERIFICATION.md`.
+
+## Scope and boundaries
+
+One-time fee, no recurring charge. Exclusions honored: generation, retrieval/filtering, Q&A log storage internals (writer is a stub with a documented integration point), review UI. Revision 1 covers check order, reasons and overlap threshold. All data fictional; no client name, no real personal or enterprise information.
