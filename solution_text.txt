@@ -31,6 +31,50 @@ AC4. 校验报告字段完整写入问答日志
 
 Additionally the brief's visibility and overlap checks have their own fixtures (`test_ac3_visibility_deleted` for hidden + archived slices, `test_ac3_low_overlap_deleted`) with threshold boundaries.
 
+## Core implementation (verbatim excerpts; full files in the public repo)
+
+Four ordered checks — `src/validator.py` (first failing check decides the reason):
+
+```
+_CITE_RE = re.compile(r"\[(\d+)\]")
+def validate(points, evidence, *, threshold=None, log_writer=None):
+    parsed = [p if isinstance(p, Point) else Point.parse(p) for p in points]
+    n = len(evidence)
+    for idx, pt in enumerate(parsed):
+        bad = [c for c in pt.cites if c < 1 or c > n]        # (1) reference range
+        if bad or not pt.cites: delete(idx, "invalid_reference"); continue
+        cited = [evidence[c-1] for c in pt.cites]
+        if any(not _slice_ok(s) for s in cited):              # (2) visibility/status
+            delete(idx, "not_visible"); continue
+        best = max(overlap(pt.text, str(s.get("text",""))) for s in cited)
+        if best < threshold:                                  # (3) jieba overlap
+            delete(idx, "low_overlap"); continue
+        body = _CITE_RE.sub("", pt.text)                      # strip [n] markers
+        toks = extract_tokens(body)                           # (4) verbatim numbers
+        cited_texts = [str(s.get("text","")) for s in cited]
+        fabricated = [t for t in toks if not any(t in ct for ct in cited_texts)]
+        if fabricated: delete(idx, "number_fabricated"); continue
+        keep(idx)
+    report = ValidationReport(passed, deleted, points, refused=(passed==0), threshold)
+    if log_writer: log_writer(report.to_log_row())
+    return report
+```
+
+jieba overlap — `src/tokenize.py` and verbatim extraction — `src/numbers.py`:
+
+```
+def tokens(text):                       # jieba tokenizer
+    return {t.strip() for t in jieba.cut(text) if t.strip() and not punct(t)}
+def overlap(point_text, cited_text):
+    pt = tokens(point_text)
+    return len(pt & tokens(cited_text)) / len(pt) if pt else 0.0
+
+_TOKEN_RE = re.compile(r"(?:\d[\d,]*(?:\.\d+)?\s*%)|(?:\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?)|(?:\d[\d,]*(?:\.\d+)?(?:元|万元|亿元)?)")
+def extract_tokens(text): return [m.group(0) for m in _TOKEN_RE.finditer(text or "")]
+```
+
+Refusal + full log row are in `ValidationReport.to_log_row()`: fields `passed_count`, `deleted_count`, `refused`, `threshold`, `per_point` (index/text/kept/reason/detail).
+
 ## Verification record (real commands, raw outputs)
 
 Environment: Python 3.13.14, pytest 9.2.0, jieba 0.42.1 (isolated delivery virtualenv, path omitted). No database/service required.
