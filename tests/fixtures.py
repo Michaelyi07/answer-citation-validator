@@ -4,7 +4,7 @@ from __future__ import annotations
 
 # evidence list: [n] is 1-based -> evidence[n-1]
 EVIDENCE = [
-    {"id": "s1", "text": "服务期限为 10 日，自 2026-03-01 起。含税金额 1,000,000 元。",
+    {"id": "s1", "text": "服务期限为 10 日，自 2026-03-01 起。含税金额 1,000,000 元。折扣另议。",
      "visible": True, "status": "active"},
     {"id": "s2", "text": "会员权益包括场地预约与资源对接，服务费按季度结算。",
      "visible": True, "status": "active"},
@@ -24,5 +24,12 @@ LOW_OVERLAP_POINT = " completely unrelated stuff [2]"  # jieba overlap ~0
 INVISIBLE_POINT = "折扣 30 [4]"                  # not_visible
 ARCHIVED_POINT = "服务期限 99 [5]"               # status archived -> not_visible
 UNCITED_NUMBER_POINT = "折扣 30 [1]"            # 30 only in uncited slice 4 -> fabricated
+
+# Boundary fixture: point has 5 jieba tokens (甲乙丙丁戊), cited slice shares
+# exactly 1 token (甲) -> overlap = 1/5 = 0.2. No numbers/dates to trip check 4.
+BOUNDARY_EVIDENCE = [
+    {"id": "b1", "text": "甲 X", "visible": True, "status": "active"},
+]
+BOUNDARY_POINT = "甲 乙 丙 丁 戊 [1]"
 
 THRESHOLD = 0.2

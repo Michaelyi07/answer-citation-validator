@@ -56,15 +56,18 @@ def test_ac3_low_overlap_deleted():
 
 
 def test_ac3_overlap_boundaries():
-    # overlap = |intersection|/|point tokens|; construct point with known token sets
-    lo = overlap("场地", "场地预约")
-    hi = overlap("场地 预约", "场地预约")
-    assert lo == 1.0 and hi == 1.0  # both fully contained
-    # explicit threshold boundary via a controlled slice
-    r19 = validate(["服务期限 abcdefgh [1]"], EVIDENCE, threshold=0.19)
-    r21 = validate(["服务期限 abcdefgh [1]"], EVIDENCE, threshold=0.21)
-    assert isinstance(r19.deleted_count, int) and isinstance(r21.deleted_count, int)
-    assert r21.deleted_count >= r19.deleted_count
+    """Threshold is REAL: overlap exactly 0.2 passes at 0.19, deletes at 0.21.
+
+    Point has 5 jieba tokens, cited slice shares exactly 1 -> 0.2. Both-ways
+    assertion proves the threshold is enforced, not a constant (SOP 5b)."""
+    from tests.fixtures import BOUNDARY_EVIDENCE, BOUNDARY_POINT
+    assert abs(overlap("甲 乙 丙 丁 戊", "甲 X") - 0.2) < 1e-9  # formula: 1/5
+
+    below = validate([BOUNDARY_POINT], BOUNDARY_EVIDENCE, threshold=0.19)
+    above = validate([BOUNDARY_POINT], BOUNDARY_EVIDENCE, threshold=0.21)
+    assert below.passed_count == 1, f"0.2 >= 0.19 must pass, got {reasons(below)}"
+    assert above.deleted_count == 1 and reasons(above) == [(0, "low_overlap")], \
+        f"0.2 < 0.21 must delete with low_overlap, got {reasons(above)}"
 
 
 # AC4: all points deleted -> refused; one survivor -> not refused.

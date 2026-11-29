@@ -46,7 +46,8 @@ def validate(points, evidence, *, threshold=None, log_writer=None):
         cited = [evidence[c-1] for c in pt.cites]
         if any(not _slice_ok(s) for s in cited):              # (2) visibility/status
             delete(idx, "not_visible"); continue
-        best = max(overlap(pt.text, str(s.get("text",""))) for s in cited)
+        body = _CITE_RE.sub("", pt.text)                      # strip [n] markers
+        best = max(overlap(body, str(s.get("text",""))) for s in cited)
         if best < threshold:                                  # (3) jieba overlap
             delete(idx, "low_overlap"); continue
         body = _CITE_RE.sub("", pt.text)                      # strip [n] markers

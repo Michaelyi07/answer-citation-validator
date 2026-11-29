@@ -112,8 +112,11 @@ def validate(
                                        f"hidden/invalid slices: {invisible}"))
             continue
 
-        # (3) keyword overlap with at least one cited slice meets threshold
-        best = max(overlap(pt.text, str(s.get("text", ""))) for s in cited) if cited else 0.0
+        # (3) keyword overlap with at least one cited slice meets threshold.
+        # Score the point BODY (citation markers stripped) — [n] index tokens
+        # would otherwise dilute the denominator and cause false low_overlap.
+        point_body = _CITE_RE.sub("", pt.text)
+        best = max(overlap(point_body, str(s.get("text", ""))) for s in cited) if cited else 0.0
         if best < threshold:
             results.append(PointResult(idx, pt.text, False, "low_overlap",
                                        f"best={best:.4f} < {threshold}"))

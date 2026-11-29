@@ -46,6 +46,11 @@ tests/test_validator.py::test_report_written_to_log_completely PASSED      [100%
 | 4. 校验报告字段完整写入问答日志 | `ValidationReport.to_log_row()` + `log_writer` | `test_report_written_to_log_completely` (field-by-field, no truncation) |
 | (brief) visibility + overlap checks | check(2) `not_visible`, check(3) `low_overlap` | `test_ac3_visibility_deleted`, `test_ac3_low_overlap_deleted`, `test_ac3_overlap_boundaries` |
 
+## Bugs found by independent glm-5.3-flash review and fixed before submit
+
+1. **Boundary test was a no-op**: `test_ac3_overlap_boundaries` compared `isinstance(x,int)` and a tautology — it proved nothing about the 0.2 threshold. Replaced with a controlled point (5 jieba tokens, 1 shared → overlap exactly 0.2) and both-ways assertions: passes at 0.19/0.20, deletes with `low_overlap` at 0.21.
+2. **Citation markers diluted overlap (real bug exposed by #1)**: check (3) scored `pt.text` including `[n]`, so the index token inflated the denominator and dropped genuine points as `low_overlap`. Fixed by scoring the citation-stripped body (same as check 4). `test_ac2_number_only_in_uncited_slice_still_deleted` fixture updated so it reaches check (4) as intended. Re-run: 15 passed.
+
 ## Two real bugs found and fixed during verification (SOP 5b anti-false-green)
 
 1. **Multi-citation over-strict**: check(4) originally required every number to appear in EVERY cited slice; corrected to AT LEAST ONE cited slice (per-cited-slice means "only cited slices count", not "all of them").
